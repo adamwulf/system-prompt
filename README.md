@@ -70,7 +70,7 @@ Message **roles only exist in the Chat Completions API** (`/v1/chat/completions`
 - **`gpt-4o-mini`** (default) — cheap, fast, strong instruction-following. Cause → effect stays clean, which is what you want on camera.
 - **`gpt-3.5-turbo`** — the classic, useful for contrast.
 
-Both are inexpensive. `gpt-4o` is deliberately left out: it's ~17× the cost of `gpt-4o-mini` (~$2.50/$10.00 vs ~$0.15/$0.60 per 1M tokens) and doesn't teach the role-steering point any better, so it's not worth the bill risk on a public URL. Add it back to `ALLOWED_MODELS` in `chat.mjs` (and the dropdown in `index.html`) if you want it.
+Both are inexpensive, which keeps the bill low on a public URL. To offer a different model, add it to `ALLOWED_MODELS` in `chat.mjs` and the dropdown in `index.html`.
 
 Avoid o-series / reasoning models here: they rename `system` to `developer` and add hidden reasoning that muddies the point of the demo.
 
