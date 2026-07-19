@@ -25,6 +25,10 @@ const DEFAULT_MESSAGES = [
 ];
 const DEFAULTS = { temp: 1.0, maxTokens: 512, model: "gpt-4o-mini" };
 
+// The reply panel's empty state. Kept as one constant so every place that
+// resets the panel (initial load, reset, a failed send) shows identical text.
+const REPLY_EMPTY_HTML = "Press <strong>Send</strong> to get the model's reply.";
+
 const els = {
   messages: document.getElementById("messages"),
   addMsgBtn: document.getElementById("addMsgBtn"),
@@ -238,7 +242,7 @@ async function send() {
   } catch (err) {
     if (reqId !== sendReqId) return;
     els.reply.className = "reply empty";
-    els.reply.textContent = "Press Send to get the model's reply.";
+    els.reply.innerHTML = REPLY_EMPTY_HTML;
     setStatus(err.message, true);
   } finally {
     if (reqId === sendReqId) setBusy(false);
@@ -264,7 +268,7 @@ function renderReply(data) {
     );
     // "finish: length" means the reply was cut off by max_tokens — call it out.
     if (data.finish_reason === "length") {
-      parts.push(`<span style="color: var(--danger)">(truncated — raise max tokens)</span>`);
+      parts.push(`<span class="truncated">(truncated — raise max tokens)</span>`);
     }
   }
   els.replyMeta.innerHTML = parts.join("");
@@ -284,7 +288,7 @@ function reset() {
   updateMetasHint();
   renderMessages();
   els.reply.className = "reply empty";
-  els.reply.innerHTML = "Press <strong>Send</strong> to get the model's reply.";
+  els.reply.innerHTML = REPLY_EMPTY_HTML;
   els.replyMeta.hidden = true;
   setStatus("");
 }

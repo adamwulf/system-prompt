@@ -245,6 +245,8 @@
       }
       .reply-meta[hidden] { display: none; }
       .reply-meta code { background: var(--panel-2); padding: 2px 6px; border-radius: 5px; font-size: 13px; }
+      /* Flag shown in the metadata line when the reply was cut off by max_tokens. */
+      .reply-meta .truncated { color: var(--danger); }
 
       .footnote { margin-top: 30px; color: var(--muted); font-size: 15px; line-height: 1.6; }
       .footnote code { background: var(--panel-2); padding: 2px 6px; border-radius: 5px; font-size: 14px; }
