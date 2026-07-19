@@ -8,7 +8,7 @@ Build a conversation out of messages — each with a role and content — then c
 
 - **Message builder** — add/remove messages, pick each one's role (`system` / `user` / `assistant`), and edit its content. Rows are colour-coded by role so the conversation's shape is obvious.
 - **Live reply** — press **Send** to call the model; the assistant's reply appears on the right with a metadata line (model, finish reason, token usage).
-- **Model & sampling** (collapsible) — pick the model (`gpt-4o-mini` / `gpt-4o` / `gpt-3.5-turbo`), the **temperature** (0–2), and **max tokens** (16–1024). These are sent with each request; the function clamps them server-side.
+- **Model & sampling** (collapsible) — pick the model (`gpt-4o-mini` / `gpt-3.5-turbo`), the **temperature** (0–2), and **max tokens** (16–1024). These are sent with each request; the function clamps them server-side.
 - **Truncation callout** — if the reply hits the max-tokens cap (`finish_reason: "length"`), the metadata line flags it so you know to raise the limit.
 - **Rate-limit banner** — a top-of-page alert appears if the server returns a 429 (per-IP rate limit).
 - **Reset** — restores the default conversation and settings.
@@ -56,7 +56,7 @@ Browser → POST /.netlify/functions/chat { messages, model, temperature, max_to
 The function validates and bounds everything so the endpoint can only run this demo — it can't be abused as a general OpenAI proxy:
 
 - **Roles** must be `system` / `user` / `assistant`; anything else is rejected.
-- **Model** must be one of the three allow-listed chat models (else it falls back to `gpt-4o-mini`).
+- **Model** must be one of the allow-listed chat models (else it falls back to `gpt-4o-mini`).
 - **Temperature** is clamped to `[0, 2]`; **max_tokens** to `[1, 1024]`.
 - At most **40 messages**, each truncated to **4000 chars**. Blank messages are dropped, and the request must include at least one `user` message.
 - On an OpenAI error, the function surfaces OpenAI's `error.message` but never anything about the key.
@@ -68,8 +68,9 @@ It returns only the assistant's reply text plus token usage — not a raw passth
 Message **roles only exist in the Chat Completions API** (`/v1/chat/completions`) — that's the whole subject of this demo, so it uses a chat model, not a text-completion model.
 
 - **`gpt-4o-mini`** (default) — cheap, fast, strong instruction-following. Cause → effect stays clean, which is what you want on camera.
-- **`gpt-4o`** — richer, longer answers if you want them.
 - **`gpt-3.5-turbo`** — the classic, useful for contrast.
+
+Both are inexpensive. `gpt-4o` is deliberately left out: it's ~17× the cost of `gpt-4o-mini` (~$2.50/$10.00 vs ~$0.15/$0.60 per 1M tokens) and doesn't teach the role-steering point any better, so it's not worth the bill risk on a public URL. Add it back to `ALLOWED_MODELS` in `chat.mjs` (and the dropdown in `index.html`) if you want it.
 
 Avoid o-series / reasoning models here: they rename `system` to `developer` and add hidden reasoning that muddies the point of the demo.
 

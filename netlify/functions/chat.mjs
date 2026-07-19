@@ -22,7 +22,10 @@ const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
 
 // The models the demo is allowed to call. Anything else the caller sends is
 // rejected, so this endpoint can never be pointed at an arbitrary model.
-const ALLOWED_MODELS = ["gpt-4o-mini", "gpt-4o", "gpt-3.5-turbo"];
+// Kept to cheap chat models so a public deploy can't run up a big bill: gpt-4o
+// is deliberately NOT here (~17x the cost of gpt-4o-mini, and it doesn't teach
+// the role-steering point any better).
+const ALLOWED_MODELS = ["gpt-4o-mini", "gpt-3.5-turbo"];
 const DEFAULT_MODEL = "gpt-4o-mini";
 
 // Only these three roles are valid in the message list.
