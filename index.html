@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chat Completions Playground</title>
+    <style>
+      :root {
+        --bg: #0f1115;
+        --panel: #1a1e27;
+        --panel-2: #232936;
+        --text: #f2f5fa;
+        --muted: #9aa5b8;
+        --accent: #4da3ff;
+        --system: #ffd166;
+        --user: #7cf29c;
+        --assistant: #d68dff;
+        --border: #2e3646;
+        --danger: #ff6b6b;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        font-size: 20px;
+        line-height: 1.4;
+        -webkit-font-smoothing: antialiased;
+      }
+      .wrap { max-width: 1400px; margin: 0 auto; padding: 32px 28px 70px; }
+      /* Two columns on wide screens: the message builder on the left, the model's
+         reply on the right so it stays visible while you edit. Stacks to one
+         column on narrower screens. */
+      .layout { display: grid; grid-template-columns: minmax(420px, 55%) 1fr; gap: 26px; align-items: start; }
+      .reply-col { position: sticky; top: 20px; }
+      @media (max-width: 900px) {
+        .layout { grid-template-columns: 1fr; }
+        .reply-col { position: static; }
+      }
+      h1 { font-size: 40px; margin: 0 0 4px; letter-spacing: -0.5px; }
+      .subtitle { color: var(--muted); font-size: 20px; margin: 0 0 26px; }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 22px;
+        margin-bottom: 22px;
+      }
+      label {
+        display: block;
+        font-size: 15px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: var(--muted);
+        margin-bottom: 8px;
+      }
+
+      /* Message list */
+      .messages-head {
+        font-size: 15px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: var(--muted);
+        margin: 2px 2px 14px;
+      }
+      .messages { display: flex; flex-direction: column; gap: 14px; }
+      .msg {
+        background: var(--panel-2);
+        border: 1px solid var(--border);
+        border-left-width: 4px;
+        border-radius: 10px;
+        padding: 14px 16px;
+      }
+      /* Colour each message by its role so the conversation shape is obvious. */
+      .msg.system { border-left-color: var(--system); }
+      .msg.user { border-left-color: var(--user); }
+      .msg.assistant { border-left-color: var(--assistant); }
+
+      .msg-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+      /* The role picker is a small select styled to match the dark panels. */
+      .role-select {
+        font-size: 14px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        font-family: inherit;
+        font-weight: 600;
+        color: var(--text);
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 6px 10px;
+        cursor: pointer;
+      }
+      .msg.system .role-select { color: var(--system); }
+      .msg.user .role-select { color: var(--user); }
+      .msg.assistant .role-select { color: var(--assistant); }
+      .role-select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+      .msg-counter { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); }
+      .msg-counter.limit { color: var(--danger); }
+      .msg-remove {
+        margin-left: auto;
+        cursor: pointer;
+        border: none;
+        background: transparent;
+        color: var(--muted);
+        font-size: 20px;
+        line-height: 1;
+        padding: 0 4px;
+        font-family: inherit;
+      }
+      .msg-remove:hover { color: var(--danger); }
+      textarea {
+        width: 100%;
+        min-height: 62px;
+        resize: vertical;
+        background: var(--panel);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px 14px;
+        font-size: 19px;
+        font-family: inherit;
+        line-height: 1.4;
+      }
+      textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+      /* Buttons */
+      .buttons { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+      button {
+        font-size: 20px;
+        font-weight: 600;
+        font-family: inherit;
+        padding: 14px 22px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--panel-2);
+        color: var(--text);
+        cursor: pointer;
+      }
+      button:hover:not(:disabled) { background: #2c3444; }
+      button.primary { background: var(--accent); border-color: var(--accent); color: #06121f; }
+      button.primary:hover:not(:disabled) { background: #6bb4ff; }
+      button:disabled { opacity: 0.45; cursor: not-allowed; }
+      /* The "add message" button is quieter than the send/reset row. */
+      .add-msg {
+        font-size: 16px;
+        padding: 10px 16px;
+        margin-top: 14px;
+        background: transparent;
+        border-style: dashed;
+        color: var(--muted);
+      }
+      .add-msg:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
+
+      .status { min-height: 24px; color: var(--muted); font-size: 17px; margin-top: 14px; }
+      .status.error { color: var(--danger); }
+
+      /* Top-of-page rate-limit alert. Hidden via the [hidden] attribute (toggled
+         in app.js) until the server returns a 429. */
+      .ratelimit-banner {
+        margin: 0 0 16px;
+        padding: 12px 16px;
+        border: 1px solid var(--danger);
+        border-radius: 8px;
+        background: rgba(255, 107, 107, 0.12);
+        color: var(--danger);
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .ratelimit-banner[hidden] { display: none; }
+
+      /* Collapsible sampling controls (mirrors the message-builder panel style) */
+      .metas-summary {
+        list-style: none;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        user-select: none;
+      }
+      .metas-summary::-webkit-details-marker { display: none; }
+      .metas-marker { color: var(--muted); font-size: 12px; width: 12px; }
+      .metas-summary:hover .metas-marker { color: var(--text); }
+      .metas-marker::before { content: "\25B6"; } /* ▶ collapsed */
+      .metas-details[open] .metas-marker::before { content: "\25BC"; } /* ▼ expanded */
+      .metas-summary:hover .metas-title { color: var(--text); }
+      .metas-title {
+        font-size: 15px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted);
+      }
+      .metas-hint {
+        font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums;
+      }
+      .metas-details[open] .metas-hint { display: none; }
+
+      .metas { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 22px; margin-top: 18px; }
+      .meta-head { display: flex; justify-content: space-between; align-items: baseline; }
+      .meta-value { font-variant-numeric: tabular-nums; font-size: 22px; font-weight: 700; color: var(--system); }
+      input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
+      .meta-scale { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; margin-top: -4px; }
+      .model-row { margin-top: 18px; }
+      .model-select {
+        width: 100%;
+        font-size: 19px;
+        font-family: inherit;
+        color: var(--text);
+        background: var(--panel-2);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px 14px;
+        cursor: pointer;
+      }
+      .model-select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+      /* Assistant reply panel */
+      .reply-head {
+        font-size: 15px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: var(--muted);
+        margin: 2px 2px 14px;
+      }
+      .reply {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-left: 4px solid var(--assistant);
+        border-radius: 12px;
+        padding: 20px 22px;
+        min-height: 120px;
+        font-size: 20px;
+        line-height: 1.55;
+        white-space: pre-wrap;
+        word-wrap: break-word;
+      }
+      .reply.empty { color: var(--muted); font-style: italic; }
+      .reply-meta {
+        margin-top: 14px;
+        color: var(--muted);
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+      }
+      .reply-meta[hidden] { display: none; }
+      .reply-meta code { background: var(--panel-2); padding: 2px 6px; border-radius: 5px; font-size: 13px; }
+      /* Flag shown in the metadata line when the reply was cut off by max_tokens. */
+      .reply-meta .truncated { color: var(--danger); }
+
+      .footnote { margin-top: 30px; color: var(--muted); font-size: 15px; line-height: 1.6; }
+      .footnote code { background: var(--panel-2); padding: 2px 6px; border-radius: 5px; font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Chat Completions Playground</h1>
+      <!-- Shown only when the server rate-limits us (HTTP 429). Toggled in app.js. -->
+      <div class="ratelimit-banner" id="rateLimitBanner" role="alert" hidden>
+        Slow down a moment — the server is rate limiting requests. Try again in a few seconds.
+      </div>
+      <p class="subtitle">
+        Build a conversation out of system, user, and assistant messages, then
+        call OpenAI's Chat Completions API and see the model's reply — with the
+        API key kept safely server-side.
+      </p>
+
+      <div class="layout">
+      <!-- LEFT: the message builder + sampling controls -->
+      <div class="build-col">
+
+      <div class="panel">
+        <div class="messages-head">Messages</div>
+        <div class="messages" id="messages"></div>
+        <button class="add-msg" id="addMsgBtn">+ Add message</button>
+
+        <div class="buttons">
+          <button class="primary" id="sendBtn">Send →</button>
+          <button id="resetBtn">Reset</button>
+        </div>
+        <div class="status" id="status"></div>
+      </div>
+
+      <!-- Model + sampling controls (collapsible) -->
+      <div class="panel">
+        <details class="metas-details" id="metasDetails">
+          <summary class="metas-summary">
+            <span class="metas-marker" aria-hidden="true"></span>
+            <span class="metas-title">Model &amp; sampling</span>
+            <span class="metas-hint" id="metasHint"></span>
+          </summary>
+
+          <div class="model-row">
+            <label for="model">Model</label>
+            <select class="model-select" id="model">
+              <option value="gpt-4o-mini">gpt-4o-mini</option>
+              <option value="gpt-3.5-turbo">gpt-3.5-turbo</option>
+            </select>
+          </div>
+
+          <div class="metas">
+            <div>
+              <div class="meta-head">
+                <label for="temp" style="margin-bottom: 4px">Temperature</label>
+                <span class="meta-value" id="tempValue">1.0</span>
+              </div>
+              <input type="range" id="temp" min="0" max="2" step="0.05" value="1.0" />
+              <div class="meta-scale"><span>0 · focused</span><span>2 · wild</span></div>
+            </div>
+
+            <div>
+              <div class="meta-head">
+                <label for="maxTokens" style="margin-bottom: 4px">Max tokens</label>
+                <span class="meta-value" id="maxTokensValue">512</span>
+              </div>
+              <input type="range" id="maxTokens" min="16" max="1024" step="16" value="512" />
+              <div class="meta-scale"><span>16 · short</span><span>1024 · long</span></div>
+            </div>
+          </div>
+        </details>
+      </div>
+      </div><!-- /build-col -->
+
+      <!-- RIGHT: the assistant's reply -->
+      <div class="reply-col">
+        <div class="reply-head">Assistant reply</div>
+        <div class="reply empty" id="reply">Press <strong>Send</strong> to get the model's reply.</div>
+        <div class="reply-meta" id="replyMeta" hidden></div>
+      </div><!-- /reply-col -->
+      </div><!-- /layout -->
+
+      <p class="footnote">
+        Chat model via OpenAI's <code>/v1/chat/completions</code> endpoint, called
+        through a Netlify Function that hides the API key. You control the
+        <strong>messages</strong> (each with a <code>system</code>,
+        <code>user</code>, or <code>assistant</code> role), the
+        <strong>model</strong>, the <strong>temperature</strong>, and the
+        <strong>max tokens</strong>. The function validates and clamps every field
+        server-side, so the endpoint can only run this demo.
+      </p>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
